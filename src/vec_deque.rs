@@ -113,6 +113,7 @@ impl<T, const N: usize> VecDeque<T, N> {
             )
         }
     }
+    /*
     pub fn clear(&mut self) {
         let (a, b) = self.as_mut_slices();
         unsafe { ptr::drop_in_place(a) };
@@ -121,6 +122,26 @@ impl<T, const N: usize> VecDeque<T, N> {
         self.start = 0;
         self.is_full = false;
     }
+    */
+    pub fn clear(&mut self) {
+        // Capture the initialized regions as raw slice pointers first, then
+        // reset the metadata *before* running any destructors. If an element's
+        // `Drop` panics, unwinding proceeds with the queue already marked empty,
+        // so the subsequent drop (e.g. via `Drop for VecDeque`, which calls
+        // `clear()` again) will not revisit the already-dropped slots. Dropping
+        // after the metadata reset prevents a double-free / use-after-free.
+        let (a, b): (*mut [T], *mut [T]) = {
+            let (a, b) = self.as_mut_slices();
+            (a as *mut [T], b as *mut [T])
+        };
+        self.end = 0;
+        self.start = 0;
+        self.is_full = false;
+        unsafe { ptr::drop_in_place(a) };
+        unsafe { ptr::drop_in_place(b) };
+    }
+
+
     pub fn pop_front(&mut self) -> Option<T> {
         if self.is_empty() {
             None

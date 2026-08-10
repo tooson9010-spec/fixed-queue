@@ -34,3 +34,20 @@ fn test_drop() {
     drop(vec);
     assert!(token.is_droped());
 }
+
+#[test]
+fn clear_with_panicking_drop_is_sound() {
+    use std::panic::{self, AssertUnwindSafe};
+    struct P(bool);
+    impl Drop for P {
+        fn drop(&mut self) { if self.0 { panic!("boom"); } }
+    }
+    let mut q: fixed_queue::VecDeque<P, 8> = fixed_queue::VecDeque::new();
+    q.push_back(P(false)).ok();
+    q.push_back(P(true)).ok();   // 이 원소의 drop이 panic
+    q.push_back(P(false)).ok();
+    let r = panic::catch_unwind(AssertUnwindSafe(|| { q.clear(); }));
+    assert!(r.is_err());
+    // 수정 전: 여기서 q가 drop되며 double-free (ASAN). 수정 후: 정상.
+    drop(q);
+}
