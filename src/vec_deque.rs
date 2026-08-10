@@ -113,16 +113,7 @@ impl<T, const N: usize> VecDeque<T, N> {
             )
         }
     }
-    /*
-    pub fn clear(&mut self) {
-        let (a, b) = self.as_mut_slices();
-        unsafe { ptr::drop_in_place(a) };
-        unsafe { ptr::drop_in_place(b) };
-        self.end = 0;
-        self.start = 0;
-        self.is_full = false;
-    }
-    */
+    
     pub fn clear(&mut self) {
         // Capture the initialized regions as raw slice pointers first, then
         // reset the metadata *before* running any destructors. If an element's
